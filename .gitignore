@@ -1,0 +1,10 @@
+# 私有競業筆記絕不上傳（即使本專案改用 Notion,保留防呆）
+*.local.json
+notes/
+.env
+
+# 系統 / 編輯器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
