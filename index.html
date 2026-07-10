@@ -7,75 +7,88 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', 'Noto Sans TC', sans-serif; }
-    .leaflet-popup-content-wrapper { background: rgba(255,255,255,.95); backdrop-filter: blur(8px); border-radius: 1rem; box-shadow: 0 10px 25px -5px rgba(0,0,0,.1); border: 1px solid rgba(229,231,235,.5); padding: 4px; }
-    .leaflet-popup-tip { background: rgba(255,255,255,.95); }
-    .leaflet-control-attribution { font-size: 10px !important; background: rgba(255,255,255,.7) !important; backdrop-filter: blur(4px); border-radius: 4px; }
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .leaflet-popup-content-wrapper { border-radius:1rem; }
+    .leaflet-control-attribution { font-size:10px !important; background:rgba(255,255,255,.7) !important; border-radius:4px; }
+    ::-webkit-scrollbar { width:6px; }
+    ::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:4px; }
+
+    /* 詳細面板：手機=底部 sheet，桌機=右側滑入 */
+    #detailPanel { transform: translateY(100%); transition: transform .3s cubic-bezier(.4,0,.2,1); }
+    #detailPanel.open { transform: translateY(0); }
+    #backdrop { opacity:0; pointer-events:none; transition:opacity .3s; }
+    #backdrop.open { opacity:1; pointer-events:auto; }
+    @media (min-width:1024px) {
+      #detailPanel { position:absolute; inset:0; transform:translateX(100%); max-height:none; border-top:0; border-radius:0; box-shadow:-8px 0 24px -12px rgba(0,0,0,.25); }
+      #detailPanel.open { transform:translateX(0); }
+      #backdrop { display:none; }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
 
-  <header class="bg-gradient-to-r from-cyan-800 to-indigo-900 text-white px-6 py-4 shadow-md z-10 flex flex-wrap justify-between items-center shrink-0">
-    <div class="flex items-center space-x-3">
-      <div class="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
+  <header class="bg-gradient-to-r from-cyan-800 to-indigo-900 text-white px-5 py-3.5 shadow-md z-[600] flex justify-between items-center shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="bg-white/20 p-2 rounded-xl">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-cyan-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
       </div>
       <div>
-        <h1 class="text-xl font-bold tracking-wider">澎湖按摩區域分布</h1>
-        <p class="text-xs text-cyan-100/80">Penghu Massage Directory Map</p>
+        <h1 class="text-lg sm:text-xl font-bold tracking-wide">澎湖按摩區域分布</h1>
+        <p class="text-[11px] text-cyan-100/80">Penghu Massage Directory Map</p>
       </div>
     </div>
-    <button id="resetMapBtn" class="bg-white/10 hover:bg-white/20 text-white text-xs px-3 py-1.5 rounded-lg transition-colors border border-white/10 flex items-center gap-1 mt-2 sm:mt-0">
+    <button id="resetMapBtn" class="bg-white/10 hover:bg-white/20 text-white text-xs px-3 h-9 rounded-lg transition-colors border border-white/10 flex items-center gap-1">
       <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H17"/></svg>
-      重設地圖
+      <span class="hidden sm:inline">重設</span>
     </button>
   </header>
 
   <main class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
-    <div class="w-full lg:w-2/3 h-[45vh] lg:h-auto relative z-0 shrink-0 lg:shrink">
+    <!-- 地圖：桌機左側 70% -->
+    <div class="w-full lg:w-[70%] h-[48vh] lg:h-auto relative z-0 shrink-0 lg:shrink">
       <div id="map" class="w-full h-full"></div>
 
-      <div class="absolute top-4 left-4 z-[400] bg-white/90 backdrop-blur-md p-4 rounded-xl shadow-lg border border-slate-200/80 max-w-xs hidden sm:block">
-        <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">區域統計</h3>
+      <div class="absolute top-3 left-3 z-[400] bg-white/90 backdrop-blur-md p-3 rounded-xl shadow-lg border border-slate-200/80 hidden sm:block">
+        <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">區域統計</h3>
         <div class="grid grid-cols-2 gap-3 text-center">
-          <div class="bg-slate-50 p-2 rounded-lg"><span class="block text-2xl font-extrabold text-indigo-600" id="stat-total-count">0</span><span class="text-[10px] text-slate-500 font-medium">店家總數</span></div>
-          <div class="bg-slate-50 p-2 rounded-lg"><span class="block text-2xl font-extrabold text-cyan-600" id="stat-avg-price">---</span><span class="text-[10px] text-slate-500 font-medium">平均低標</span></div>
+          <div class="bg-slate-50 px-3 py-2 rounded-lg"><span class="block text-2xl font-extrabold text-indigo-600" id="stat-total-count">0</span><span class="text-[10px] text-slate-500">店家總數</span></div>
+          <div class="bg-slate-50 px-3 py-2 rounded-lg"><span class="block text-2xl font-extrabold text-cyan-600" id="stat-avg-price">---</span><span class="text-[10px] text-slate-500">平均低標</span></div>
         </div>
       </div>
 
-      <div class="absolute bottom-4 left-4 z-[400] bg-white/95 backdrop-blur-md p-3 rounded-xl shadow-lg border border-slate-200/80 text-xs flex flex-col gap-2">
-        <span class="font-bold text-slate-700">圖例</span>
-        <div class="grid grid-cols-2 gap-x-3 gap-y-1.5">
+      <div class="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-md p-3 rounded-xl shadow-lg border border-slate-200/80 text-xs">
+        <span class="font-bold text-slate-700 block mb-1.5">圖例</span>
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1">
           <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full" style="background:#d97706"></span>飯店SPA</span>
-          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full" style="background:#14b8a6"></span>中式養生</span>
-          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full" style="background:#6366f1"></span>視障按摩</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full" style="background:#0d9488"></span>中式養生</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full" style="background:#16a34a"></span>整復推拿</span>
           <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full" style="background:#f43f5e"></span>泰式按摩</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full" style="background:#6366f1"></span>視障按摩</span>
           <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full" style="background:#a855f7"></span>個人工作室</span>
         </div>
       </div>
     </div>
 
-    <div class="w-full lg:w-1/3 bg-slate-50 border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col flex-1 min-h-0 lg:flex-none lg:h-auto overflow-hidden">
-      <div class="p-4 bg-white border-b border-slate-200 shadow-sm shrink-0">
+    <!-- 右側 30%：搜尋 + 清單（詳細面板會滑入覆蓋於此） -->
+    <div class="w-full lg:w-[30%] bg-slate-50 border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col flex-1 min-h-0 lg:flex-none lg:h-auto overflow-hidden relative">
+      <div class="p-3 bg-white border-b border-slate-200 shadow-sm shrink-0">
         <div class="relative mb-3">
-          <input type="text" id="searchInput" placeholder="搜尋店名、服務項目或地址..." class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-400 absolute left-3 top-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input type="text" id="searchInput" placeholder="搜尋店名、服務或地址…" class="w-full h-11 pl-10 pr-3 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-400 absolute left-3 top-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
         </div>
-        <div class="flex space-x-2 overflow-x-auto pb-1" id="categoryFilters">
-          <button data-type="all" class="filter-btn shrink-0 text-xs px-3 py-1.5 rounded-full font-medium transition-all bg-indigo-600 text-white shadow-sm">全部</button>
-          <button data-type="飯店SPA" class="filter-btn shrink-0 text-xs px-3 py-1.5 rounded-full font-medium transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">飯店SPA</button>
-          <button data-type="中式養生" class="filter-btn shrink-0 text-xs px-3 py-1.5 rounded-full font-medium transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">中式養生</button>
-          <button data-type="泰式按摩" class="filter-btn shrink-0 text-xs px-3 py-1.5 rounded-full font-medium transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">泰式按摩</button>
-          <button data-type="視障按摩" class="filter-btn shrink-0 text-xs px-3 py-1.5 rounded-full font-medium transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">視障按摩</button>
-          <button data-type="個人工作室" class="filter-btn shrink-0 text-xs px-3 py-1.5 rounded-full font-medium transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">工作室</button>
+        <div class="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" id="categoryFilters">
+          <button data-type="all" class="shrink-0 text-xs px-3.5 h-9 rounded-full font-medium transition-all bg-indigo-600 text-white shadow-sm">全部</button>
+          <button data-type="飯店SPA" class="shrink-0 text-xs px-3.5 h-9 rounded-full font-medium transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">飯店SPA</button>
+          <button data-type="中式養生" class="shrink-0 text-xs px-3.5 h-9 rounded-full font-medium transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">中式養生</button>
+          <button data-type="整復推拿" class="shrink-0 text-xs px-3.5 h-9 rounded-full font-medium transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">整復推拿</button>
+          <button data-type="泰式按摩" class="shrink-0 text-xs px-3.5 h-9 rounded-full font-medium transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">泰式按摩</button>
+          <button data-type="視障按摩" class="shrink-0 text-xs px-3.5 h-9 rounded-full font-medium transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">視障按摩</button>
+          <button data-type="個人工作室" class="shrink-0 text-xs px-3.5 h-9 rounded-full font-medium transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">工作室</button>
         </div>
         <div class="flex items-center mt-3 pt-2 border-t border-slate-100 text-xs text-slate-500">
-          <span>價格篩選：</span>
+          <span>價格：</span>
           <select id="priceFilter" class="bg-transparent font-medium border-none focus:ring-0 cursor-pointer text-slate-700">
             <option value="all">不限價位</option>
             <option value="under1000">NT$ 1,000 以下</option>
@@ -86,64 +99,69 @@
         </div>
       </div>
 
-      <div class="flex-1 overflow-y-auto min-h-0 relative">
-        <div id="shopList" class="p-4 space-y-3"></div>
-
+      <div class="flex-1 overflow-y-auto min-h-0">
+        <div id="shopList" class="p-3 space-y-3"></div>
         <div id="noResults" class="hidden flex flex-col items-center justify-center p-8 text-center text-slate-500">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-slate-300 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
           <p class="font-medium text-slate-600">找不到符合條件的店家</p>
-          <p class="text-xs text-slate-400 mt-1">請嘗試減少篩選條件或重新搜尋</p>
+          <p class="text-xs text-slate-400 mt-1">請減少篩選條件或重新搜尋</p>
         </div>
+      </div>
 
-        <div id="detailPanel" class="absolute inset-x-0 bottom-0 bg-white border-t-2 border-cyan-500 shadow-2xl transition-transform transform translate-y-full z-20 flex flex-col max-h-full">
-          <div class="h-1.5 w-12 bg-slate-200 rounded-full mx-auto my-3 shrink-0 cursor-pointer" id="closeDetailBar"></div>
-          <div class="px-6 pb-6 overflow-y-auto">
-            <div class="flex justify-between items-start mb-3">
-              <div>
-                <span id="detailBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">類型</span>
-                <h2 id="detailTitle" class="text-xl font-bold text-slate-800 mt-1">店名</h2>
-              </div>
-              <button id="closeDetailBtn" class="p-1 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-              </button>
-            </div>
+      <!-- 遮罩（手機專用，點擊關閉） -->
+      <div id="backdrop" class="fixed inset-0 bg-black/40 z-40 lg:hidden"></div>
 
-            <div class="mb-4 bg-cyan-50/50 rounded-xl p-3 border border-cyan-100 flex items-center justify-between">
-              <span class="text-xs text-cyan-800 font-medium">預算區間：</span>
-              <span id="detailPrice" class="text-sm font-bold text-indigo-700">—</span>
+      <!-- 詳細面板 -->
+      <div id="detailPanel" class="fixed inset-x-0 bottom-0 z-50 bg-white rounded-t-2xl border-t-2 border-cyan-500 shadow-2xl max-h-[85vh] flex flex-col lg:bg-slate-50">
+        <button id="closeDetailBar" class="lg:hidden py-3 shrink-0" aria-label="關閉">
+          <span class="block h-1.5 w-12 bg-slate-300 rounded-full mx-auto"></span>
+        </button>
+        <div class="px-5 pb-6 pt-1 lg:pt-5 overflow-y-auto">
+          <div class="flex justify-between items-start mb-4">
+            <div>
+              <span id="detailBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">類型</span>
+              <h2 id="detailTitle" class="text-xl font-bold text-slate-800 mt-1.5">店名</h2>
             </div>
+            <button id="closeDetailBtn" class="w-11 h-11 -mr-2 flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors shrink-0" aria-label="關閉">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
 
-            <div class="mb-4">
-              <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">主要服務項目</h4>
-              <div id="detailServices" class="flex flex-wrap gap-1.5"></div>
-            </div>
+          <div class="mb-4 bg-cyan-50/60 rounded-xl p-3 border border-cyan-100 flex items-center justify-between">
+            <span class="text-xs text-cyan-800 font-medium">預算區間</span>
+            <span id="detailPrice" class="text-sm font-bold text-indigo-700">—</span>
+          </div>
 
-            <div class="mb-5 space-y-2 text-sm text-slate-600">
-              <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">店家資訊</h4>
-              <p id="detailAddress" class="flex items-start gap-1.5">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-400 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/></svg>
-                <span>地址</span>
-              </p>
-              <p id="detailPhoneRow" class="hidden items-center gap-1.5">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
-                <a id="detailPhone" href="#" class="text-indigo-600 hover:underline">電話</a>
-              </p>
-              <p id="detailHoursRow" class="hidden items-center gap-1.5">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span id="detailHours">營業時間</span>
-              </p>
-            </div>
+          <div class="mb-5">
+            <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">主要服務項目</h4>
+            <div id="detailServices" class="flex flex-wrap gap-2"></div>
+          </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <a id="btnGetDirections" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 rounded-xl transition-colors shadow-sm text-sm">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
-                Google 導航
-              </a>
-              <a id="btnViewOnMaps" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl transition-colors text-sm">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/></svg>
-                在地圖開啟
-              </a>
-            </div>
+          <div class="mb-6 space-y-2.5 text-sm text-slate-600">
+            <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">店家資訊</h4>
+            <p id="detailAddress" class="flex items-start gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-400 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/></svg>
+              <span>地址</span>
+            </p>
+            <p id="detailPhoneRow" class="hidden items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+              <a id="detailPhone" href="#" class="text-indigo-600 hover:underline">電話</a>
+            </p>
+            <p id="detailHoursRow" class="hidden items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span id="detailHours">營業時間</span>
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <a id="btnGetDirections" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium h-12 rounded-xl transition-colors shadow-sm text-sm">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+              Google 導航
+            </a>
+            <a id="btnViewOnMaps" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold h-12 rounded-xl transition-colors text-sm">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/></svg>
+              在地圖開啟
+            </a>
           </div>
         </div>
       </div>
