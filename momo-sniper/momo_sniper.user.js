@@ -18,7 +18,7 @@
     // 目標商品：【TAKARA TOMY】BEYBLADE X 戰鬥陀螺X UX-15 鮫鯊狂鱗改造組（NT$795）
     // 短網址 https://momo.dm/jneUFR → 開啟後複製瀏覽器上的完整網址確認 i_code
     const CONFIG = {
-        TARGET_TIME: "2026-08-15T12:00:00+08:00", // ★ 必填：開賣時間，含時區的 ISO 格式（請改成實際開搶時間）
+        TARGET_TIME: "2026-08-15T07:00:00+08:00", // 開搶時間：8/15 台灣時間 07:00（含 +08:00 時區）
         CHECK_INTERVAL: 10,          // 衝刺段輪詢間隔 (ms)
         DRY_RUN: true,               // true: 彩排模式，停在最終送單前；確認流程無誤後改 false
         AUTO_SUBMIT_ORDER: true,
